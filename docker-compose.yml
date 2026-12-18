@@ -1,0 +1,7 @@
+services:
+  website:
+    build: .
+    container_name: test-cicd-website
+    ports:
+      - "127.0.0.1:8081:80"
+    restart: unless-stopped
