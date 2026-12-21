@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="src/MiniOrderManagement.Domain/MiniOrderManagement.Domain.csproj" />
+  <Project Path="src/MiniOrderManagement.Application/MiniOrderManagement.Application.csproj" />
+  <Project Path="src/MiniOrderManagement.Infrastructure/MiniOrderManagement.Infrastructure.csproj" />
+  <Project Path="src/MiniOrderManagement.Api/MiniOrderManagement.Api.csproj" />
+  <Project Path="src/MiniOrderManagement.Worker/MiniOrderManagement.Worker.csproj" />
+  <Project Path="tests/MiniOrderManagement.UnitTests/MiniOrderManagement.UnitTests.csproj" />
+  <Project Path="tests/MiniOrderManagement.IntegrationTests/MiniOrderManagement.IntegrationTests.csproj" />
+</Solution>
