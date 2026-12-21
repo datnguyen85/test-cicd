@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniOrderManagement.Application;
@@ -12,6 +14,11 @@ namespace MiniOrderManagement.IntegrationTests.Active;
 
 public sealed class Phase3ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     private readonly HttpClient client = factory.CreateClient();
 
     [Fact]
@@ -28,13 +35,16 @@ public sealed class Phase3ApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         );
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var order = await response.Content.ReadFromJsonAsync<CreateOrderResponse>();
+        var order = await response.Content.ReadFromJsonAsync<CreateOrderResponse>(Json);
+        Assert.NotNull(order);
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var outbox = await db.OutboxMessages.SingleAsync(x =>
-            x.RoutingKey == MessagingTopology.OrderCreatedRoutingKey
-            && EF.Functions.Like(x.Payload, $"%{order!.Id}%")
+        var messages = await db.OutboxMessages
+            .Where(x => x.RoutingKey == MessagingTopology.OrderCreatedRoutingKey)
+            .ToListAsync();
+        var outbox = Assert.Single(messages, x =>
+            JsonSerializer.Deserialize<OrderCreatedIntegrationEvent>(x.Payload, Json)?.OrderId == order.Id
         );
 
         Assert.Equal(MessagingTopology.OrderExchange, outbox.Exchange);
@@ -60,17 +70,19 @@ public sealed class Phase3ApiTests(ApiFactory factory) : IClassFixture<ApiFactor
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.True(
-            await db.OutboxMessages.AnyAsync(x =>
-                x.RoutingKey == MessagingTopology.OrderCancelledRoutingKey
-                && EF.Functions.Like(x.Payload, $"%{cancelledOrder.Id}%")
-            )
+        var messages = await db.OutboxMessages
+            .Where(x => x.RoutingKey == MessagingTopology.OrderCancelledRoutingKey
+                || x.RoutingKey == MessagingTopology.PaymentCompletedRoutingKey)
+            .ToListAsync();
+        Assert.Contains(messages, x =>
+            x.RoutingKey == MessagingTopology.OrderCancelledRoutingKey
+            && JsonSerializer.Deserialize<OrderCancelledIntegrationEvent>(x.Payload, Json)?.OrderId
+                == cancelledOrder.Id
         );
-        Assert.True(
-            await db.OutboxMessages.AnyAsync(x =>
-                x.RoutingKey == MessagingTopology.PaymentCompletedRoutingKey
-                && EF.Functions.Like(x.Payload, $"%{paidOrder.Id}%")
-            )
+        Assert.Contains(messages, x =>
+            x.RoutingKey == MessagingTopology.PaymentCompletedRoutingKey
+            && JsonSerializer.Deserialize<PaymentCompletedIntegrationEvent>(x.Payload, Json)?.OrderId
+                == paidOrder.Id
         );
     }
 
@@ -101,6 +113,6 @@ public sealed class Phase3ApiTests(ApiFactory factory) : IClassFixture<ApiFactor
             )
         );
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<CreateOrderResponse>())!;
+        return (await response.Content.ReadFromJsonAsync<CreateOrderResponse>(Json))!;
     }
 }
