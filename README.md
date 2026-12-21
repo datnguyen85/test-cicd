@@ -53,3 +53,20 @@ dotnet test MiniOrderManagement.slnx
 ```
 
 Integration tests dùng PostgreSQL Testcontainers và cần Docker đang chạy.
+
+## Docker Compose và GitHub Actions
+
+Đặt hai biến môi trường `POSTGRES_PASSWORD` và `RABBITMQ_PASSWORD` với mật khẩu riêng, ví dụ chuỗi hex ngẫu nhiên 32 byte. Có thể dùng file `.env` ở thư mục gốc khi chạy local.
+
+```sh
+docker compose up -d --build
+curl -f http://localhost:8081/health
+docker compose ps -a
+docker compose down
+```
+
+Đổi cổng local bằng `API_PORT`. Container `migrate` chạy EF Core rồi thoát với mã 0 trước khi API và worker khởi động. PostgreSQL và RabbitMQ lưu dữ liệu trong volume. Khi đổi mật khẩu trên volume cũ, cần cập nhật tài khoản trong dịch vụ tương ứng.
+
+Trong GitHub → Settings → Secrets and variables → Actions, thêm hai repository secrets cùng tên với hai biến trên. Runner Linux x64 có nhãn `home-server` cần Docker Compose v2, quyền chạy Docker, curl và cổng 8081 trống.
+
+Pull request vào main chạy test và kiểm tra stack trên GitHub-hosted runner. Push hoặc chạy workflow thủ công trên main sẽ deploy sau khi CI thành công. Runner triển khai build lại từ commit đã kiểm tra.

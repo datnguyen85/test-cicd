@@ -1,41 +1,54 @@
-name: CI/CD Website
+name: Mini Order CI/CD
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: test-cicd-production
-  cancel-in-progress: false
-
 jobs:
-  deploy:
-    runs-on: [self-hosted, linux, x64, home-server]
-
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-only-postgres
+      RABBITMQ_PASSWORD: ci-only-rabbit
     steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet test MiniOrderManagement.slnx -c Release
+      - run: docker compose config --quiet
+      - run: docker compose build
+      - run: docker compose up -d --no-build
+      - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8081/health
+      - if: failure()
+        run: docker compose logs --tail 80
+      - if: always()
+        run: docker compose down -v
 
-      - name: Validate Docker Compose
-        run: docker compose config --quiet
-
-      - name: Build Docker Image
-        run: docker compose build
-
-      - name: Deploy Website
-        run: docker compose up -d --remove-orphans
-
-      - name: Health Check
-        run: |
-          curl --fail --retry 10 \
-            --retry-delay 2 \
-            --retry-connrefused \
-            http://localhost:8081
-
-      - name: Check Containers
-        run: docker compose ps
+  deploy:
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, linux, x64, home-server]
+    concurrency:
+      group: test-cicd-production
+      cancel-in-progress: false
+    env:
+      COMPOSE_PROJECT_NAME: test-cicd
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+      API_PORT: "8081"
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker compose build
+      - run: docker compose up -d --no-build --remove-orphans
+      - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8081/health
+      - run: docker compose ps --status running --services | grep -Fx worker
+      - if: always()
+        run: docker compose ps -a

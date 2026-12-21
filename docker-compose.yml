@@ -1,0 +1,79 @@
+x-database: &database
+  ConnectionStrings__Database: 'Host=db;Database=mini_order_management;Username=miniorder;Password="${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"'
+
+x-api: &api
+  build:
+    context: .
+    args:
+      PROJECT: Api
+    target: api
+  environment: *database
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mini_order_management
+      POSTGRES_USER: miniorder
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "miniorder", "-d", "mini_order_management"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: miniorder
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  migrate:
+    <<: *api
+    command: ["--migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-8081}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build:
+      context: .
+      args:
+        PROJECT: Worker
+      target: worker
+    restart: unless-stopped
+    environment:
+      <<: *database
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__UserName: miniorder
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  postgres:
+  rabbitmq:
