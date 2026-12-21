@@ -25,6 +25,7 @@ jobs:
       - run: docker compose config --quiet
       - run: docker compose build
       - run: docker compose up -d --no-build
+        timeout-minutes: 5
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8081/health
       - if: failure()
         run: docker compose logs --tail 80
@@ -48,6 +49,9 @@ jobs:
       - run: docker compose config --quiet
       - run: docker compose build
       - run: docker compose up -d --no-build --remove-orphans
+        timeout-minutes: 10
+      - if: failure()
+        run: docker compose logs --tail 80 migrate
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8081/health
       - run: docker compose ps --status running --services | grep -Fx worker
       - if: always()
