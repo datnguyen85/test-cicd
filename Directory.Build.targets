@@ -1,1 +1,0 @@
-<Project><ItemGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').Equals('MiniOrderManagement.IntegrationTests'))"><Compile Remove="ApiTests.cs;ApiTests.Fixed.cs" /></ItemGroup></Project>

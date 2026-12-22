@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
-  <ItemGroup>
-    <ProjectReference Include="..\MiniOrderManagement.Application\MiniOrderManagement.Application.csproj" />
-    <ProjectReference Include="..\MiniOrderManagement.Infrastructure\MiniOrderManagement.Infrastructure.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" />
-    <PackageReference Include="RabbitMQ.Client" />
-  </ItemGroup>
-</Project>
