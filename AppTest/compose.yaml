@@ -1,0 +1,7 @@
+﻿services:
+  apptest.api:
+    image: apptest.api
+    build:
+      context: .
+      dockerfile: AppTest.API/Dockerfile
+
