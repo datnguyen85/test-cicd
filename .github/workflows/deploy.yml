@@ -23,7 +23,7 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USERNAME }}
           password: ${{ secrets.DEPLOY_PASSWORD }}
-          source: ".dockerignore,compose.yaml,AppTest.API"
+          source: "AppTest/.dockerignore,AppTest/compose.yaml,AppTest/AppTest.API"
           target: "/home/datdev/app-test"
           overwrite: true
 
@@ -35,6 +35,6 @@ jobs:
           password: ${{ secrets.DEPLOY_PASSWORD }}
           script: |
             set -e
-            cd /home/datdev/app-test
+            cd /home/datdev/app-test/AppTest
             docker compose up -d --build --remove-orphans
             docker compose ps
