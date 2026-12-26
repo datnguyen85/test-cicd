@@ -14,14 +14,29 @@ jobs:
     runs-on: [self-hosted, linux, x64]
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check runner and Docker
+        run: |
+          whoami
+          pwd
+          ls -la
+          ls -la AppTest
+          docker ps
+          docker compose version
 
       - name: Deploy Docker Compose
         run: |
+          set -e
           cd AppTest
           docker compose up -d --build --remove-orphans
           docker compose ps
 
       - name: Verify deployed API
         run: |
-          curl --fail --silent --show-error https://test.copispot.com/scalar
+          curl --fail --silent --show-error --retry 10 --retry-delay 3 \
+            https://test.copispot.com/WeatherForecast
+
+          curl --fail --silent --show-error --retry 10 --retry-delay 3 \
+            https://test.copispot.com/scalar
